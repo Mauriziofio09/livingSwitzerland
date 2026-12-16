@@ -10,7 +10,7 @@ Checked on **2026-12-16** against the real data. Scripts are in `pipeline/src/ve
 | 4.2 | Rail = extended route types around 100 | ✅ Rail is **100–117** (10 values present). Details below. |
 | 4.2 | RhB, zb and other narrow-gauge lines included | ✅ RhB, zb, MGB, MOB etc. appear under 103/106/107/109; rack railways under 116. |
 | 4.2 | `shapes.txt` missing | ✅ **Correct, there is no `shapes.txt`.** Track geometry must come from OSM. |
-| 4.3 | Live feed works with key, has `FeedVersion` | ⏳ **Open: the key is not in `.env` yet.** Endpoint answers `401` without a key, as expected. |
+| 4.3 | Live feed works with key, has `FeedVersion` | ✅ **Works** (HTTP 200, Brotli, 8.2 MB decoded). `FeedHeader` field 4 `feed_version = "20261210"` matches the static `feed_info.txt`. |
 | 4.4 | OSM has rail with tunnel/bridge/gauge/service tags | ✅ Yes, well tagged. All named base and mountain tunnels exist. |
 
 ### Surprises (things that differ from the brief)
@@ -114,10 +114,25 @@ The morning rush is visible: 31 trains at 04:30, 590 at 06:30.
 
 ## 4.3 Live delays (GTFS Realtime)
 
-- `GET https://api.opentransportdata.swiss/la/gtfs-rt` without a key → `401`, no redirect. Endpoint is right.
-- **Still to check with the key:** HTTP status, size, all `FeedHeader` fields (is `feed_version` there?),
-  number of trip updates and cancellations, and how many realtime trip_ids exist in the static `trips.txt`.
-  Run: `pnpm --filter @ls/pipeline verify:rt` (exactly one request).
+Checked with the key on 2026-12-16 around 11:45 (two requests, 60 s apart; raw sample saved as `data/gtfs-rt-sample.pb`).
+
+- `GET https://api.opentransportdata.swiss/la/gtfs-rt`: **HTTP 200** in about 1 s, no redirect,
+  `content-type: application/x-protobuf`, `content-encoding: br`, **8.2 MB decoded**. Without a key: `401`.
+- `FeedHeader`: `gtfs_realtime_version "2.0"`, `incrementality 0` (FULL_DATASET), `timestamp`, and
+  **field 4 `feed_version = "20261210"`**, the same as the static `feed_info.txt`. So version matching works.
+  A protobuf library would need a current `.proto` file for this field; our own wire reader sees it anyway.
+- Content: **13,280 trip updates**, 164,248 stop time updates, 296,514 delay values. **No vehicle positions, no alerts.**
+  The feed covers all modes; **2,179** of the trip updates are for rail trips.
+- Trip `schedule_relationship`: 12,639 scheduled, **394 added**, **247 cancelled**.
+- **Trip id matching: 12,886 of 13,280 (97.0 %) exist in the static `trips.txt`.** The 394 that don't are
+  exactly the 394 *added* trips. They use another id format
+  (`ojp:91001:D:H:j27.85:11_31661_ch:1:sjyid:100001:31661-604_20261216`) and have no static trip to match,
+  so their stops and times must come from the feed itself. Every scheduled and cancelled trip matched: 100 %.
+- `start_date` is set on every trip (13,277 × today, 3 × tomorrow). TripDescriptor fields used: 1 trip_id,
+  2 start_time, 3 start_date, 4 schedule_relationship, 5 route_id, and **field 8 on 13,033 trips. Field 8 is not
+  in the standard spec, and we don't know yet what it means.**
+- Delays per stop event: < −1 min 21 · ±1 min 216,077 · 1–3 min 64,036 · 3–10 min 15,236 · 10–30 min 1,088 ·
+  ≥ 30 min 56. Maximum 4,518 s (75 min).
 
 ## 4.4 Track geometry
 
