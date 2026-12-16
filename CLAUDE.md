@@ -1,0 +1,67 @@
+# Living Switzerland
+
+Switzerland at night in 3D, every train a streak of light. The full brief is in `PROMPT.md`; this file holds
+the working rules, commands and architecture. Keep it up to date.
+
+## Priorities
+
+- Looks and feel beat feature count. When in doubt, make the picture more beautiful.
+- Work milestone by milestone (`PROMPT.md` §9). After each one: tests, screenshots (look at them), commit, push,
+  short report, then **stop and wait for OK**.
+- Never call something done that has not been run and looked at.
+- If something fails after two serious attempts: stop, explain, offer two options.
+
+## Rules
+
+- **Secrets:** `OPENTRANSPORTDATA_API_KEY` lives only in `.env` (git-ignored). Never in Git, frontend, logs or screenshots.
+  Scripts must never print it.
+- **Live feed:** max 2 requests/min per key. Only one place in the backend polls it, every 35 s. The browser never calls it.
+- **External requests:** always send `USER_AGENT` (from `.env`, default in `packages/shared/src/config.ts`; no personal
+  email). On 429 back off exponentially (`pipeline/src/lib/http.ts`). On 403 stop, **except** swisstopo terrain
+  tiles outside coverage, which answer 403 instead of 404 (see `docs/data.md`): use the layer's availability and
+  never request tiles that do not exist.
+- **No Cesium ion, no Cesium token.** Remove Cesium's default widgets but keep credits visible.
+- **Credits always visible:** © swisstopo, opentransportdata.swiss, © OpenStreetMap contributors.
+- **Honesty:** positions are calculated from timetable + delays, not GPS. Say so in the info panel. Never invent
+  data to cover a missing source. Never show old delays as live.
+- No SBB logo, fonts or official look. Note that this is an independent project.
+- **Dependencies:** as few as possible. Every dependency has a reason and a checked license in `docs/dependencies.md`.
+- **Code:** simple and readable; the owner is an apprentice developer. Explain hard parts (graph routing,
+  interpolation, shaders, binary formats) in short comments.
+- **Tests required** for position math, time handling (after midnight, DST), delay blending, feed version matching
+  and path checks.
+- All times are `Europe/Zurich`. GTFS times can exceed 24:00 and belong to the previous service day.
+- The timetable year is config (`TIMETABLE_YEAR`), because the dataset name changes every December.
+
+## Commands
+
+```sh
+pnpm install
+pnpm check                 # lint + typecheck + tests
+pnpm test                  # vitest only
+pnpm --filter @ls/pipeline verify:route-types   # GTFS route_type table
+pnpm --filter @ls/pipeline verify:day-stats     # rail trips per day, peak trains
+pnpm --filter @ls/pipeline verify:osm           # OSM rail statistics
+pnpm --filter @ls/pipeline verify:rt            # ONE live-feed request (needs key in .env)
+```
+
+Scripts are TypeScript run directly by Node (≥ 22.18 / 26, built-in type stripping). Therefore:
+imports use `.ts` extensions, and only erasable TS syntax is allowed (no enums, no parameter properties, no namespaces).
+
+## Architecture
+
+```
+apps/web          Vite + TypeScript + CesiumJS frontend (Milestone 1+)
+apps/server       Express API: /api/network, /api/day/:date, /api/live, /api/health (Milestone 2+)
+packages/shared   Pure code used by both: config, protobuf wire reader, geo math, later position(trip, time, delays)
+pipeline          Download, verify, filter, route on tracks, export
+  src/lib         csv (streams GTFS out of the zip via `unzip -p`), http (polite fetch), osmpbf (OSM reader), gtfs-time
+  src/verify      Milestone 0 checks against the real data
+data/             Downloads and generated files (git-ignored)
+docs/             data.md (verified data facts), dependencies.md
+```
+
+Key data facts (details and numbers in `docs/data.md`):
+- Rail = GTFS `route_type` 100–117. Swiss stops have `ch:1:sloid:` ids; foreign stops use UIC numbers.
+- No `shapes.txt` → track geometry from OSM (`railway=rail|narrow_gauge|light_rail`), BAV network as cross-check.
+- swisstopo terrain has oct-encoded vertex normals, no watermask (lakes need their own source).

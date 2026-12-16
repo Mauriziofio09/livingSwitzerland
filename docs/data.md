@@ -1,0 +1,159 @@
+# Data sources: verified facts (Milestone 0)
+
+Checked on **2026-12-16** against the real data. Scripts are in `pipeline/src/verify/` and can be rerun.
+
+## Summary of the VERIFY points
+
+| # | Assumption in PROMPT.md | Result |
+|---|---|---|
+| 4.1 | Terrain has vertex normals? | ✅ **Yes.** Tiles contain the `oct-vertex-normals` extension (plus `metadata`). Cesium can light the terrain. |
+| 4.2 | Rail = extended route types around 100 | ✅ Rail is **100–117** (10 values present). Details below. |
+| 4.2 | RhB, zb and other narrow-gauge lines included | ✅ RhB, zb, MGB, MOB etc. appear under 103/106/107/109; rack railways under 116. |
+| 4.2 | `shapes.txt` missing | ✅ **Correct, there is no `shapes.txt`.** Track geometry must come from OSM. |
+| 4.3 | Live feed works with key, has `FeedVersion` | ⏳ **Open: the key is not in `.env` yet.** Endpoint answers `401` without a key, as expected. |
+| 4.4 | OSM has rail with tunnel/bridge/gauge/service tags | ✅ Yes, well tagged. All named base and mountain tunnels exist. |
+
+### Surprises (things that differ from the brief)
+
+1. **Missing terrain tiles answer HTTP 403, not 404.** Outside the coverage area (e.g. Paris, or Milan at
+   zoom 12) every tile request gets `403`. The rule "on 403, stop" would therefore stop on normal gaps.
+   Plan: use the availability metadata in the tiles (`metadataAvailability: 10`) and never request a tile that
+   is not listed. Stop only on a 403 for a tile that *is* listed as available.
+2. **No watermask in the terrain.** Lakes need their own source (OSM water polygons or swisstopo vector data).
+3. **About 1,190 trains run at once** at the weekday peak if foreign sections (TER, TGV in France) are counted.
+   **About 750** if only trips with at least one Swiss stop are counted. That matches the "700 or more" assumption.
+4. `agency_timezone` is `Europe/Berlin` for all agencies, not `Europe/Zurich`. The two zones have had identical
+   rules since 1981, so times are the same. We still compute in `Europe/Zurich`.
+5. `frequencies.txt` exists (102 KB) but contains **no rail trips** (only cable cars etc.), so we can ignore it.
+
+## 4.1 Terrain (swisstopo)
+
+`https://3d.geo.admin.ch/ch.swisstopo.terrain.3d/v1/layer.json`:
+
+```json
+{"extensions":["metadata","octvertexnormals"],"format":"quantized-mesh-1.0","maxzoom":18,
+ "metadataAvailability":10,"minzoom":0,"projection":"EPSG:4326","scheme":"tms",
+ "tiles":["20250101/{z}/{x}/{y}.terrain?v={version}"],"version":"1.43646.0"}
+```
+
+- A tile over central Switzerland (z8/267/194, parsed by hand): 1,957 vertices, 3,801 triangles, heights 411–4,274 m,
+  extension 1 (oct-vertex-normals, 2 bytes per vertex = 3,914 bytes) and extension 4 (metadata). No watermask (id 2).
+- The server sends the extensions even if the `Accept` header doesn't ask for them (same bytes either way).
+- Tile sizes over Zurich: z8 3.7 KB, z14 14.9 KB, z16 8.2 KB, z18 8.8 KB. Max zoom 18 exists.
+- Coverage: Switzerland plus a margin (Konstanz z12 exists, Milan z10 exists but z12 does not, Paris nothing).
+- Cache header: `cache-control: max-age=10800`, served by CloudFront.
+
+## 4.2 Timetable (GTFS static 2027)
+
+- Permalink redirects to `gtfs_fp2027_20261210.zip`. `feed_info.txt`: `feed_version = 20261210`,
+  valid 2026-12-13 to 2027-12-11.
+- Zip: **130 MB**, unpacked **2.02 GB**.
+
+| File | Unpacked size |
+|---|---|
+| stop_times.txt | 1,607 MB (18.3 million rows) |
+| trips.txt | 168 MB |
+| transfers.txt | 147 MB |
+| calendar_dates.txt | 81 MB |
+| stops.txt | 13 MB |
+| calendar.txt | 1.7 MB |
+| routes.txt, agency.txt, frequencies.txt, feed_info.txt | < 0.2 MB each |
+| **shapes.txt** | **does not exist** |
+
+- Stop ids: Swiss stops are platform SLOIDs (`ch:1:sloid:88776:1:3`) with `Parent…` stations; foreign stops use
+  UIC numbers (`8001093` Hamburg-Altona). Trip ids look like `.ojp-91-10-A.1.TA.1.j27`.
+
+### Every route_type (`pnpm --filter @ls/pipeline verify:route-types`)
+
+Trips counted over the whole year's calendar (one row per trip pattern, not per day).
+
+| route_type | Meaning | routes | trips | route_desc | Example / top operators |
+|---|---|---|---|---|---|
+| **100** | Railway | 1 | 1 | ZUG | SNCF |
+| **101** | High speed | 42 | 1,571 | TGV | SNCF, SBB |
+| **102** | Long distance | 42 | 6,620 | IC, EC, ICE, RJX | SBB, SNCF, BLS |
+| **103** | Inter-regional | 46 | 10,637 | IR | SBB, SOB, BLS, RhB, zb |
+| **105** | Sleeper | 3 | 104 | NJ | SBB (Nightjet) |
+| **106** | Regional | 355 | 34,459 | TER, R, RE, RB | SBB, SNCF, MBC, RhB, LEB |
+| **107** | Tourist | 10 | 674 | PE | FART, zb, RhB, BLS, MOB (Glacier/Bernina Express) |
+| **109** | Suburban (S-Bahn) | 185 | 48,574 | S, SN | SBB, BLS, Thurbo, AVA, FLP |
+| **116** | Rack railway | 12 | 748 | CC | WAB, Jungfraubahn, Rigi, Gornergrat, Pilatus |
+| **117** | Additional/special | 50 | 267 | EXT, AG | SBB, RhB, MGB, steam trains |
+| 202 | National coach | 1 | 41 | CAR | Auto AG Uri |
+| 401 | Metro | 2 | 6,847 | M | Lausanne M1/M2 |
+| 700–715 | Bus types | 3,263 | 885,645 | B, EV, EXB, BN, BP, RUB | PostAuto … (EV = rail replacement bus) |
+| 900 | Tram | 46 | 67,757 | T | BVB, VBZ, TPG |
+| 1000 | Boat | 63 | 5,206 | BAT, FAE | lake ferries |
+| 1300, 1303 | Cable car, lift | 304 | 52,360 | PB, GB, SL, ASC | |
+| 1400 | Funicular | 54 | 13,632 | FUN | |
+| 1500 | Taxi | 6 | 318 | TX | |
+
+**Filter decision: rail = route_type 100–117** (103,655 trips in the year's patterns). Included on purpose:
+- 116 rack railways (Jungfrau, Gornergrat, Rigi, Pilatus): they are trains on rails and very scenic.
+- 117 extra/special trains.
+
+Excluded: 401 Lausanne metro (urban, like trams: out of scope), 1400 funiculars, everything else.
+
+### Rail trips per day (`verify:day-stats`)
+
+"Swiss" = trip has at least one Swiss stop. "At once" = trips between first departure and last arrival.
+The night values do not yet include the previous day's trips that run past 24:00, so the real night numbers are a bit higher.
+
+| Service day | Rail trips (all) | Rail trips (Swiss) | Stop events (Swiss) | Run past 24:00 | Peak at once (Swiss) |
+|---|---|---|---|---|---|
+| Wed 2026-12-16 | 19,794 | **15,570** | 173,327 | 530 | **749** (16:49) |
+| Sat 2026-12-19 | 17,275 | 14,613 | 166,297 | 626 | 706 |
+| Sun 2026-12-20 | 16,073 | 13,878 | 156,608 | 510 | 690 |
+
+Weekday trains running at hh:30 (Swiss): 05:30 → 347, 07:30 → 635, 12:30 → 592, 17:30 → 644, 21:30 → 465, 23:30 → 385.
+The morning rush is visible: 31 trains at 04:30, 590 at 06:30.
+
+- Latest time in the file: **34:31** (service day + 10.5 h).
+- 71.5 % of rail stops have arrival = departure (the "short assumed stop" rule in §5 matters a lot).
+- Rail stop events in the whole file: 1.17 million out of 18.3 million rows.
+
+## 4.3 Live delays (GTFS Realtime)
+
+- `GET https://api.opentransportdata.swiss/la/gtfs-rt` without a key → `401`, no redirect. Endpoint is right.
+- **Still to check with the key:** HTTP status, size, all `FeedHeader` fields (is `feed_version` there?),
+  number of trip updates and cancellations, and how many realtime trip_ids exist in the static `trips.txt`.
+  Run: `pnpm --filter @ls/pipeline verify:rt` (exactly one request).
+
+## 4.4 Track geometry
+
+### OpenStreetMap (Geofabrik `switzerland-latest.osm.pbf`, 554 MB)
+
+Read with our own PBF reader in 16 s. Lengths are **track km** (a double-track line counts twice).
+
+| Tag | km |
+|---|---|
+| railway=rail | 9,811 |
+| railway=narrow_gauge | 1,953 |
+| railway=light_rail | 13 |
+| no `service` tag (main lines) | 7,993 |
+| service=yard / siding / spur / crossover | 1,729 / 992 / 954 / 108 |
+| tunnel=yes | 911 |
+| bridge=yes / viaduct | 172 / 26 |
+| gauge=1435 / 1000 / 800 / 1000;1435 / missing | 9,769 / 1,838 / 71 / 40 / 19 |
+| has `layer` | 1,197 |
+| has `railway:preferred_direction` | 571 |
+
+50,694 ways, 404,547 nodes. Dropping `service=yard|siding|spur` removes about 3,700 km of track we don't need.
+The tunnel name is often in `tunnel:name`, not `name`. Found: Gotthard-Basistunnel and Gotthard-Scheiteltunnel,
+Lötschberg-Basistunnel and Lötschbergtunnel, Ceneri (both tubes), Simplontunnel, Vereinatunnel, Albulatunnel II.
+The track gauge is tagged almost everywhere (19 km missing), so a "no gauge jump" rule is possible.
+
+### BAV rail network (cross-check)
+
+The `.gdb.zip` needs GDAL, which is not installed. The same data exists as **GeoPackage** (SQLite):
+`https://data.geo.admin.ch/ch.bav.schienennetz/schienennetz/schienennetz_2056_de.gpkg` (26 MB, status 2026-10-25).
+
+- `Netzsegment`: 3,486 centre-line segments with start and end nodes, gauge (`Spurweite`), number of tracks,
+  electrification and operator. 3D line strings (with height) in EPSG:2056.
+- `Netzknoten`: 3,250 operating points with number and name. These could help to snap stations.
+- **5,868 route km**: 1435 mm 4,132; 1000 mm 1,651; 800 mm 57; mixed 24.
+  This **includes tram networks** (VBZ, BVB, TPG, BLT …), so they must be filtered out if we use it.
+
+## Credits
+
+© swisstopo · opentransportdata.swiss · © OpenStreetMap contributors (ODbL) · Rail network: Federal Office of Transport (BAV).

@@ -1,1 +1,7 @@
-# livingSwitzerland
+# Living Switzerland
+
+Switzerland at night in 3D, with every train as a streak of light. Independent project, not affiliated with SBB.
+
+Status: Milestone 0 (data checks). See `docs/data.md` for verified data facts and `CLAUDE.md` for commands.
+
+Data: © swisstopo · opentransportdata.swiss · © OpenStreetMap contributors

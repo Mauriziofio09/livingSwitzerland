@@ -1,0 +1,16 @@
+{
+  "name": "@ls/pipeline",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "verify:route-types": "node src/verify/gtfs-route-types.ts ../data/raw/gtfs_fp2027.zip",
+    "verify:day-stats": "node src/verify/gtfs-day-stats.ts ../data/raw/gtfs_fp2027.zip",
+    "verify:rt": "node --env-file=../.env src/verify/gtfs-rt.ts ../data/raw/gtfs_fp2027.zip",
+    "verify:osm": "node src/verify/osm-rail.ts ../data/raw/switzerland-latest.osm.pbf"
+  },
+  "dependencies": {
+    "@ls/shared": "workspace:*"
+  }
+}
