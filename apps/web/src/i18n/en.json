@@ -4,5 +4,6 @@
   "independent": "Independent project, not affiliated with SBB or any transport company.",
   "dataSources": "Data",
   "language": "Deutsch",
-  "loading": "Loading the Alps…"
+  "loading": "Loading the Alps…",
+  "trainsRunning": "trains running"
 }

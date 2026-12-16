@@ -27,5 +27,19 @@ export const LOOK = {
    * Distance fog and sky (see nightAir.ts). Fog reaches ~63 % at a distance of
    * max(minDistance, heightFactor × camera height).
    */
+  /** Trains: warm white long distance, ice blue regional. Heads glow (the only "bloom" in the scene). */
+  trains: {
+    long: { color: '#FFE3B8', trailWidth: 7, head: 46, core: 9 },
+    regional: { color: '#86CCFF', trailWidth: 5.5, head: 36, core: 7 },
+    /**
+     * Metres above the track: `lift` near the camera, plus `liftPerKm` for every km of distance. Far away
+     * Cesium draws coarser terrain, which would otherwise cover the trains.
+     */
+    lift: 4,
+    liftPerKm: 2.2,
+    /** Brightness of a train seen through a mountain (in a tunnel). */
+    ghost: 0.5,
+  },
+  stations: { dot: '#C8D6EA', dotAlpha: 0.55, label: '#C8D6EA', labelAlpha: 0.75, labelDistance: 22_000, hubDistance: 90_000 },
   fog: { horizon: '#16213A', zenith: '#04070D', minDistance: 25_000, heightFactor: 6.5, max: 0.92, stars: 0.55 },
 } as const;

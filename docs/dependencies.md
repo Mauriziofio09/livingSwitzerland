@@ -40,3 +40,9 @@ Planned (added when used, with license check): Express (MIT).
 |---|---|---|
 | `3d.geo.admin.ch` terrain | quantized-mesh terrain with normals | free incl. commercial, credit © swisstopo, fair use |
 | `wmts.geo.admin.ch` hillshade | `swissaltiregio-reliefschattierung_multidirektional`, `swissalti3d-reliefschattierung` | same as above |
+
+## External services used only by verification scripts
+
+| Service | Use | Terms |
+|---|---|---|
+| `transport.opendata.ch` | `verify:trains`: three stationboard requests to compare three trains with an independent timetable source (search.ch data) | free, fair use, sends our generic User-Agent |

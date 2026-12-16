@@ -9,7 +9,10 @@
     "verify:day-stats": "node src/verify/gtfs-day-stats.ts ../data/raw/gtfs_fp2027.zip",
     "verify:rt": "node --env-file=../.env src/verify/gtfs-rt.ts ../data/raw/gtfs_fp2027.zip",
     "verify:osm": "node src/verify/osm-rail.ts ../data/raw/switzerland-latest.osm.pbf",
-    "build:landscape": "node src/build/landscape.ts ../data/raw/switzerland-latest.osm.pbf ../data/build"
+    "build:landscape": "node src/build/landscape.ts ../data/raw/switzerland-latest.osm.pbf ../data/build",
+    "build:corridor": "cd .. && node --env-file=.env pipeline/src/build/corridor.ts",
+    "verify:corridor": "cd .. && node pipeline/src/verify/corridor-motion.ts",
+    "verify:trains": "cd .. && node --env-file=.env pipeline/src/verify/compare-trains.ts"
   },
   "dependencies": {
     "@ls/shared": "workspace:*"

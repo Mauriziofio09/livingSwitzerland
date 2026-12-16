@@ -1,0 +1,35 @@
+
+IR IR27 2460 → Basel SBB   (transport.opendata.ch: IR27 2460 → Basel SBB)
+  station                 theirs arr/dep   ours arr/dep    simulation at their dep
+  ✓ Luzern                   –   / 07:30   07:30 / 07:30   stopped at platform
+  ✓ Sursee                 07:47 / 07:48   07:47 / 07:48   stopped at platform
+  ✓ Zofingen               08:01 / 08:03   08:01 / 08:03   stopped at platform
+  ✓ Olten                  08:10 / 08:12   08:10 / 08:12   inactive at platform
+
+RE RE24 4710 → Olten   (transport.opendata.ch: RE24 4710 → Olten)
+  station                 theirs arr/dep   ours arr/dep    simulation at their dep
+  ✓ Luzern                   –   / 07:05   07:05 / 07:05   stopped at platform
+  ✓ Emmenbrücke            07:10 / 07:11   07:10 / 07:11   stopped at platform
+  ✓ Rothenburg Station     07:16 / 07:16   07:16 / 07:16   stopped at platform
+  ✓ Sempach-Neuenkirch     07:20 / 07:20   07:20 / 07:20   stopped at platform
+  ✓ Sursee                 07:26 / 07:27   07:26 / 07:27   stopped at platform
+  ✓ Wauwil                 07:31 / 07:31   07:31 / 07:31   stopped at platform
+  ✓ Nebikon                07:35 / 07:35   07:35 / 07:35   stopped at platform
+  ✓ Dagmersellen           07:38 / 07:38   07:38 / 07:38   stopped at platform
+  ✓ Reiden                 07:40 / 07:40   07:40 / 07:40   stopped at platform
+  ✓ Zofingen               07:44 / 07:45   07:44 / 07:45   stopped at platform
+  ✓ Olten                  07:52 /   –     07:52 / 07:52   arrived at platform
+
+S S1 21120 → Baar   (transport.opendata.ch: S1 21120 → Baar)
+  station                 theirs arr/dep   ours arr/dep    simulation at their dep
+  ✓ Sursee                   –   / 07:18   07:18 / 07:18   stopped at platform
+  ✓ Oberkirch LU           07:20 / 07:20   07:20 / 07:20   stopped at platform
+  ✓ Nottwil                07:22 / 07:22   07:22 / 07:22   stopped at platform
+  ✓ Sempach-Neuenkirch     07:26 / 07:27   07:26 / 07:27   stopped at platform
+  ✓ Rothenburg Station     07:31 / 07:31   07:31 / 07:31   stopped at platform
+  ✓ Emmenbrücke Kapf       07:33 / 07:33   07:33 / 07:33   stopped at platform
+  ✓ Emmenbrücke Gersag     07:36 / 07:36   07:36 / 07:36   stopped at platform
+  ✓ Emmenbrücke            07:38 / 07:38   07:38 / 07:38   stopped at platform
+  ✓ Luzern                 07:45 / 07:51   07:45 / 07:51   inactive at platform
+
+all three trains match the independent source

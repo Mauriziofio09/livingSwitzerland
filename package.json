@@ -14,7 +14,8 @@
     "dev": "pnpm --filter @ls/web dev",
     "build": "pnpm --filter @ls/web build",
     "screenshots": "node scripts/screenshot.ts",
-    "check:opening": "node scripts/check-opening.ts"
+    "check:opening": "node scripts/check-opening.ts",
+    "check:trains": "node scripts/check-trains.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

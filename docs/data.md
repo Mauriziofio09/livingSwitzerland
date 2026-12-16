@@ -1,4 +1,4 @@
-# Data sources: verified facts (Milestone 0)
+# Data sources: verified facts
 
 Checked on **2026-12-16** against the real data. Scripts are in `pipeline/src/verify/` and can be rerun.
 
@@ -186,6 +186,59 @@ Switzerland plus surroundings (detail up to about z13); `swissalti3d-reliefschat
 only, with detail up to z17+.
 
 First load of the web app without terrain: JS 0.80 MB + rail 0.30 MB + water 0.14 MB + font 0.05 MB ≈ **1.3 MB Brotli**.
+
+## Milestone 2: one line (Luzern – Olten)
+
+Built by `pnpm --filter @ls/pipeline build:corridor` (about 30 s, terrain tiles cached in `data/cache/terrain`).
+
+**Trips.** 18 stations (GTFS parent stations, e.g. Luzern `Parentch:1:sloid:5000`, Olten `…:218`). A trip's
+consecutive stops inside this set form a *run*; trips that leave the corridor are clipped (trains appear and
+disappear at its edges). 4,478 runs from 13,953 rail trips touching the corridor; on 16 Dec 2026 **469 runs on
+12 lines**: S1 81, S29 80, S9 78, S23 76, RE24 40, IR15 36, IR27 33, IR26 21, IC21 16, S99 5, EC 2, IR 1.
+
+**Stops in GTFS are not always platforms.** Some trips name the station itself (e.g. `ch:1:sloid:2008`, at the
+station building, 95 m from the track) or a platform without `platform_code` (Rothenburg `…:2020:0:87771`).
+Such stops snap to the tracks of *all* platforms of that station.
+
+**Routing.** OSM rail graph in the corridor box (20,601 nodes, 21,052 edges, service tracks included but
+penalised). Each leg starts at the node where the previous leg ended, so a train arrives and departs at the
+same point (join gap 0.0 m). A dead-end platform track only works towards its open end, so the router chooses
+among all track nodes within 80 m of the platform (yard/spur +100 m penalty). 322 legs, **0 without a path**.
+
+**Path checks** (`data/build/m2/path-checks.json`): 10 stop pairs flagged, all *Emmenbrücke/Gersag ↔
+Rothenburg Station*, detour 1.7–1.9× the straight line. **Checked by hand, correct:** the line runs north
+from Emmenbrücke through Emmenbrücke Gersag and Emmenbrücke Kapf (1.5 km north of the straight line) and
+only then turns west to Rothenburg. The non-stop path Emmenbrücke → Rothenburg (5,507 m) equals the sum of
+the S1 legs through those two stations (1,003 + 2,157 + 2,346 = 5,506 m): same track, no shortcut through a
+yard. Max needed speed on those legs 68 km/h.
+
+**Heights.** swisstopo terrain at z15 (148 tiles), sampled every 25 m; tunnels and bridges interpolated
+between their ends, then a 400 m moving average (120 m left 20–35 ‰ bumps from embankments and cuttings).
+Steepest 100 m afterwards: **25 ‰** (near Luzern). Outside tunnels the track lies > 3 m below the terrain mesh
+at 4 places, all **under road bridges** (Schötzerstrasse near Wauwil, Steinrain near Aarburg), where the mesh
+rises over the bridge ramps; that is correct.
+
+**Timing.** Times are minute-rounded. Runs too tight for 0.5 m/s² now accelerate harder (accelerating and
+braking take at most a quarter of the run each), so the peak speed is at most 1.33× the average. Before, the
+triangle fallback sent an S1 at 255 km/h between Sempach and Nottwil (5.08 km, 3 min incl. an assumed stop).
+Fastest step now: 171 km/h (same S1 run).
+
+**Proof** (`verify:corridor`, 16 Dec 2026): 469 trips, 747,169 one-second samples through the same functions
+the browser uses: no backwards movement, no jump, every train stands exactly at its platform during every one
+of the 672 timetabled dwells. In the browser (`check:trains`, 10× and 120×): nothing moves backwards, no
+page errors, trains pass through the Luzern tunnels.
+
+**Independent comparison** (`verify:trains`, transport.opendata.ch, 16 Dec 2026): every stop matches, and our
+simulation has the train standing at the platform at the published departure times.
+
+| Train | Stops compared | Result |
+|---|---|---|
+| IR27 2460 Luzern → Olten (→ Basel SBB) | 4 | all match |
+| RE24 4710 Luzern → Olten | 11 | all match |
+| S1 21120 Sursee → Luzern (→ Baar) | 9 | all match |
+
+**Sizes.** network.json 1.6 MB raw / 25 KB Brotli (109 shapes, many overlapping: share legs in M3);
+day file 80 KB / 8 KB Brotli.
 
 ## Credits
 

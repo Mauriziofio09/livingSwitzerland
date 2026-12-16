@@ -13,6 +13,12 @@ export const VIEWS = {
   zurich: { lon: 8.6, lat: 47.18, height: 14_000, heading: 340, pitch: -32 },
   lavaux: { lon: 6.95, lat: 46.38, height: 6_000, heading: 300, pitch: -18 },
   gotthard: { lon: 8.62, lat: 46.45, height: 9_000, heading: 10, pitch: -24 },
+  /** Milestone 2 corridor: from above Lake Sempach looking north-west along the line to Sursee. */
+  sempach: { lon: 8.235, lat: 47.085, height: 2_600, heading: 305, pitch: -17 },
+  corridor: { lon: 8.32, lat: 46.98, height: 32_000, heading: 330, pitch: -38 },
+  /** North exit of Luzern: the line runs through short tunnels (trains glow faintly through the hill). */
+  luzern: { lon: 8.312, lat: 47.035, height: 1_300, heading: 330, pitch: -30 },
+  sursee: { lon: 8.115, lat: 47.155, height: 900, heading: 300, pitch: -22 },
 } satisfies Record<string, View>;
 export type ViewName = keyof typeof VIEWS;
 

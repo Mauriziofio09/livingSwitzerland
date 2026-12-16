@@ -17,7 +17,9 @@ page.on('pageerror', (e) => console.log(`  [pageerror] ${e.message}`));
 
 for (const view of views) {
   const t0 = Date.now();
-  await page.goto(`${base}?view=${view}`);
+  const url = new URL(base);
+  url.searchParams.set('view', view);
+  await page.goto(url.toString());
   try {
     await page.waitForFunction(() => window.__ls?.ready === true, undefined, { timeout: 90_000, polling: 500 });
   } catch {

@@ -44,13 +44,18 @@ pnpm --filter @ls/pipeline verify:day-stats     # rail trips per day, peak train
 pnpm --filter @ls/pipeline verify:osm           # OSM rail statistics
 pnpm --filter @ls/pipeline verify:rt            # ONE live-feed request (needs key in .env)
 pnpm --filter @ls/pipeline build:landscape      # OSM → data/build/rail-lines.json + water.json (~20 s)
+pnpm --filter @ls/pipeline build:corridor [from] [days]  # M2 line → data/build/m2 (network, day files, path checks)
+pnpm --filter @ls/pipeline verify:corridor [date]  # every trip second by second: no jumps/backwards, stops at platforms
+pnpm --filter @ls/pipeline verify:trains          # 3 trains vs transport.opendata.ch (3 requests)
 pnpm dev                   # web app on http://localhost:5173 (serves Cesium files and data/build)
 pnpm build                 # production build into apps/web/dist
 pnpm screenshots [url] [view…]   # GPU screenshots of named views → data/screenshots/
 pnpm check:opening [url]   # behaviour check: opening drift, stop on input, reduced motion, phone/German
+pnpm check:trains [url] [speed]  # browser check: trains only move forward, no page errors
 ```
 
-URL parameters: `?view=<name>` (fixed camera, see `apps/web/src/scene/camera.ts`), `?debug=1` (fps).
+URL parameters: `?view=<name>` (fixed camera, see `apps/web/src/scene/camera.ts`), `?debug=1` (fps, train stats),
+`?t=HH:MM[:SS]` + `?date=YYYYMMDD` (simulated time), `?speed=N` (time runs N× faster).
 
 Scripts are TypeScript run directly by Node (≥ 22.18 / 26, built-in type stripping). Therefore:
 imports use `.ts` extensions, and only erasable TS syntax is allowed (no enums, no parameter properties, no namespaces).
@@ -61,12 +66,19 @@ imports use `.ts` extensions, and only erasable TS syntax is allowed (no enums, 
 apps/web          Vite + TypeScript + CesiumJS frontend
   src/scene       setup (terrain, relief imagery, moonlight), look.ts (ALL colours/mood values),
                   nightAir.ts (post-process: distance fog + night sky), camera.ts (views, opening shot)
-  src/layers      rail.ts + railMaterial.ts (glowing lines, GLSL), water.ts (lakes)
+  src/layers      rail.ts + railMaterial.ts (glowing lines, GLSL), water.ts (lakes),
+                  trains.ts (pooled billboards + trail polylines, GLSL trail), stations.ts
+  src/sim         clock.ts (simulated time, server offset), trains.ts (timetable → positions every frame)
+  src/data        load.ts (network + day files)
   src/ui, src/i18n  nearly invisible HUD; every text in en.json/de.json
 apps/server       Express API: /api/network, /api/day/:date, /api/live, /api/health (Milestone 2+)
-packages/shared   Pure code used by both: config, protobuf wire reader, geo math, later position(trip, time, delays)
+packages/shared   Pure code used by both: config, protobuf wire reader, geo, time (Europe/Zurich, service days),
+                  motion (effectiveStops, segmentMotion, tripProgress, pointAt, blendStep), formats (network/day files)
 pipeline          Download, verify, filter, route on tracks, export
-  src/lib         csv (streams GTFS out of the zip via `unzip -p`), http (polite fetch), osmpbf (OSM reader), gtfs-time
+  src/lib         csv (streams GTFS out of the zip via `unzip -p`), http (polite fetch), osmpbf (OSM reader), gtfs-time,
+                  railgraph + routing (turn-restricted Dijkstra), checks (path checks), terrain + quantized-mesh
+                  (heights from swisstopo tiles), profile (densify, tunnel/bridge interpolation, smoothing)
+  src/build       landscape.ts (M1), corridor.ts (M2)
   src/verify      Milestone 0 checks against the real data
 data/             Downloads and generated files (git-ignored)
 docs/             data.md (verified data facts), dependencies.md
@@ -83,3 +95,14 @@ Look decisions (Milestone 1):
 - Fog distance and rail-line fade scale with camera height, so the overview and low views both work.
 - Lakes are one flat colour: per-pixel lighting on ground primitives shows tile seams (dotted grid).
 - No bloom yet: bloom is reserved for trains (Milestone 2+).
+
+Train decisions (Milestone 2):
+- Trains are drawn from the timetable every frame: head = `tripProgress(t)`, trail = the same function at
+  `t − 60 s` (regional) / `t − 110 s` (long distance). Nothing is recorded.
+- Never `remove()` from the train collections: Cesium destroys a polyline's (shared) material. Slots are hidden
+  and reused.
+- Trains float `lift + liftPerKm · distance` above the track, because distant terrain tiles are coarser.
+- In tunnels only a faint billboard without depth test is shown ("through the mountain").
+- Track heights: 400 m moving average of the terrain. Never force the track up to the ground: under road
+  bridges the terrain mesh rises over the ramps.
+- Tight minute-rounded runs: acceleration phase ≤ T/4 (peak ≤ 1.33× average speed).

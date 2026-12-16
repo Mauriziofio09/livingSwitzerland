@@ -4,11 +4,14 @@ import { lang, onLangChange, setLang, t } from '../i18n/index.ts';
  * The nearly invisible interface: a small clock top-left, credits bottom-right.
  * Everything except the credits fades out after a few seconds without input.
  */
-export function createHud(root: HTMLElement): { creditContainer: HTMLElement } {
+export interface HudSource { time: () => number; trains: () => number }
+
+export function createHud(root: HTMLElement, source: HudSource): { creditContainer: HTMLElement } {
   root.innerHTML = `
     <div class="hud-clock autohide" aria-live="off">
       <div class="hud-title"></div>
       <time class="hud-time"></time>
+      <div class="hud-count"><span class="hud-count-n">–</span> <span class="hud-count-label"></span></div>
     </div>
     <button class="hud-lang autohide" type="button"></button>
     <footer class="hud-credits">
@@ -21,15 +24,20 @@ export function createHud(root: HTMLElement): { creditContainer: HTMLElement } {
   const langBtn = q<HTMLButtonElement>('.hud-lang');
 
   const fmt = new Intl.DateTimeFormat('de-CH', { timeZone: 'Europe/Zurich', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  const tick = () => { time.textContent = fmt.format(new Date()); };
+  const count = q('.hud-count-n');
+  const tick = () => {
+    time.textContent = fmt.format(new Date(source.time()));
+    count.textContent = String(source.trains());
+  };
   tick();
-  setInterval(tick, 1000);
+  setInterval(tick, 250);
 
   const render = () => {
     q('.hud-title').textContent = t('title');
     time.title = t('clockLabel');
     q('.hud-independent').textContent = t('independent');
     langBtn.textContent = t('language');
+    q('.hud-count-label').textContent = t('trainsRunning');
   };
   render();
   onLangChange(render);
