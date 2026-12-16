@@ -10,6 +10,8 @@ import { inflateSync } from 'node:zlib';
 import { packed, ProtoReader, text } from '@ls/shared';
 
 export interface OsmWay { id: number; refs: number[]; tags: Record<string, string> }
+export interface OsmMember { type: 'node' | 'way' | 'relation'; ref: number; role: string }
+export interface OsmRelation { id: number; members: OsmMember[]; tags: Record<string, string> }
 
 /** Iterate over the decompressed PrimitiveBlocks of a file. */
 function* blocks(path: string): Generator<Uint8Array> {
@@ -65,7 +67,7 @@ function parseBlock(data: Uint8Array): Block {
 }
 
 /** All ways for which `keep(tags)` returns true. */
-export function* readWays(path: string, keep: (tags: Record<string, string>) => boolean): Generator<OsmWay> {
+export function* readWays(path: string, keep: (tags: Record<string, string>, id: number) => boolean): Generator<OsmWay> {
   for (const data of blocks(path)) {
     const blk = parseBlock(data);
     for (const g of blk.groups) {
@@ -84,7 +86,7 @@ export function* readWays(path: string, keep: (tags: Record<string, string>) => 
         }
         const tags: Record<string, string> = {};
         keys.forEach((k, i) => { tags[blk.strings[k]!] = blk.strings[vals[i]!]!; });
-        if (!keep(tags)) continue;
+        if (!keep(tags, id)) continue;
         for (let i = 1; i < refs.length; i++) refs[i]! += refs[i - 1]!; // undo delta encoding
         yield { id, refs, tags };
       }
@@ -122,4 +124,41 @@ export function readNodeCoords(path: string, wanted: Set<number>): Map<number, [
     }
   }
   return out;
+}
+
+const MEMBER_TYPES = ['node', 'way', 'relation'] as const;
+
+/** All relations for which `keep(tags)` returns true (e.g. multipolygon lakes). */
+export function* readRelations(path: string, keep: (tags: Record<string, string>) => boolean): Generator<OsmRelation> {
+  for (const data of blocks(path)) {
+    const blk = parseBlock(data);
+    for (const g of blk.groups) {
+      const gr = new ProtoReader(g);
+      while (!gr.done) {
+        const gf = gr.next();
+        if (gf.field !== 4 || gf.v.wire !== 2) continue; // 4 = Relation
+        const r = new ProtoReader(gf.v.bytes);
+        let id = 0, keys: number[] = [], vals: number[] = [], roles: number[] = [], memids: number[] = [], types: number[] = [];
+        while (!r.done) {
+          const f = r.next();
+          if (f.field === 1 && f.v.wire === 0) id = f.v.value;
+          else if (f.v.wire !== 2) continue;
+          else if (f.field === 2) keys = packed(f.v.bytes);
+          else if (f.field === 3) vals = packed(f.v.bytes);
+          else if (f.field === 8) roles = packed(f.v.bytes);
+          else if (f.field === 9) memids = packed(f.v.bytes, true);
+          else if (f.field === 10) types = packed(f.v.bytes);
+        }
+        const tags: Record<string, string> = {};
+        keys.forEach((k, i) => { tags[blk.strings[k]!] = blk.strings[vals[i]!]!; });
+        if (!keep(tags)) continue;
+        let ref = 0;
+        const members = memids.map((d, i) => {
+          ref += d; // member ids are delta-encoded too
+          return { type: MEMBER_TYPES[types[i] ?? 0] ?? 'node', ref, role: blk.strings[roles[i]!] ?? '' };
+        });
+        yield { id, members, tags };
+      }
+    }
+  }
 }

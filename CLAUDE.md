@@ -43,7 +43,14 @@ pnpm --filter @ls/pipeline verify:route-types   # GTFS route_type table
 pnpm --filter @ls/pipeline verify:day-stats     # rail trips per day, peak trains
 pnpm --filter @ls/pipeline verify:osm           # OSM rail statistics
 pnpm --filter @ls/pipeline verify:rt            # ONE live-feed request (needs key in .env)
+pnpm --filter @ls/pipeline build:landscape      # OSM → data/build/rail-lines.json + water.json (~20 s)
+pnpm dev                   # web app on http://localhost:5173 (serves Cesium files and data/build)
+pnpm build                 # production build into apps/web/dist
+pnpm screenshots [url] [view…]   # GPU screenshots of named views → data/screenshots/
+pnpm check:opening [url]   # behaviour check: opening drift, stop on input, reduced motion, phone/German
 ```
+
+URL parameters: `?view=<name>` (fixed camera, see `apps/web/src/scene/camera.ts`), `?debug=1` (fps).
 
 Scripts are TypeScript run directly by Node (≥ 22.18 / 26, built-in type stripping). Therefore:
 imports use `.ts` extensions, and only erasable TS syntax is allowed (no enums, no parameter properties, no namespaces).
@@ -51,7 +58,11 @@ imports use `.ts` extensions, and only erasable TS syntax is allowed (no enums, 
 ## Architecture
 
 ```
-apps/web          Vite + TypeScript + CesiumJS frontend (Milestone 1+)
+apps/web          Vite + TypeScript + CesiumJS frontend
+  src/scene       setup (terrain, relief imagery, moonlight), look.ts (ALL colours/mood values),
+                  nightAir.ts (post-process: distance fog + night sky), camera.ts (views, opening shot)
+  src/layers      rail.ts + railMaterial.ts (glowing lines, GLSL), water.ts (lakes)
+  src/ui, src/i18n  nearly invisible HUD; every text in en.json/de.json
 apps/server       Express API: /api/network, /api/day/:date, /api/live, /api/health (Milestone 2+)
 packages/shared   Pure code used by both: config, protobuf wire reader, geo math, later position(trip, time, delays)
 pipeline          Download, verify, filter, route on tracks, export
@@ -64,4 +75,11 @@ docs/             data.md (verified data facts), dependencies.md
 Key data facts (details and numbers in `docs/data.md`):
 - Rail = GTFS `route_type` 100–117. Swiss stops have `ch:1:sloid:` ids; foreign stops use UIC numbers.
 - No `shapes.txt` → track geometry from OSM (`railway=rail|narrow_gauge|light_rail`), BAV network as cross-check.
-- swisstopo terrain has oct-encoded vertex normals, no watermask (lakes need their own source).
+- swisstopo terrain has oct-encoded vertex normals, no watermask (lakes come from OSM).
+- Relief detail: swisstopo WMTS hillshade (`swissaltiregio` for the surroundings, `swissalti3d` inside CH).
+
+Look decisions (Milestone 1):
+- Cesium's ground atmosphere and sky are off; `nightAir.ts` draws fog and sky instead (full control, no grey wash).
+- Fog distance and rail-line fade scale with camera height, so the overview and low views both work.
+- Lakes are one flat colour: per-pixel lighting on ground primitives shows tile seams (dotted grid).
+- No bloom yet: bloom is reserved for trains (Milestone 2+).

@@ -10,12 +10,17 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
-    "verify:data": "pnpm --filter @ls/pipeline verify"
+    "verify:data": "pnpm --filter @ls/pipeline verify",
+    "dev": "pnpm --filter @ls/web dev",
+    "build": "pnpm --filter @ls/web build",
+    "screenshots": "node scripts/screenshot.ts",
+    "check:opening": "node scripts/check-opening.ts"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
     "eslint": "^10.17.0",
+    "playwright": "^1.66.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",
     "vitest": "^5.1.2"

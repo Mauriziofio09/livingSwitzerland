@@ -3,5 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "scripts": { "typecheck": "tsc -p ." }
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "cesium": "^1.148.1",
+    "@ls/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "vite": "^8.4.3"
+  }
 }

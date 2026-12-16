@@ -18,7 +18,7 @@ Checked on **2026-12-16** against the real data. Scripts are in `pipeline/src/ve
 1. **Missing terrain tiles answer HTTP 403, not 404.** Outside the coverage area (e.g. Paris, or Milan at
    zoom 12) every tile request gets `403`. The rule "on 403, stop" would therefore stop on normal gaps.
    Plan: use the availability metadata in the tiles (`metadataAvailability: 10`) and never request a tile that
-   is not listed. Stop only on a 403 for a tile that *is* listed as available.
+   is not listed. Stop only on a 403 for a tile that *is* listed as available. **Approved by the owner on 2026-12-16.**
 2. **No watermask in the terrain.** Lakes need their own source (OSM water polygons or swisstopo vector data).
 3. **About 1,190 trains run at once** at the weekday peak if foreign sections (TER, TGV in France) are counted.
    **About 750** if only trips with at least one Swiss stop are counted. That matches the "700 or more" assumption.
@@ -168,6 +168,24 @@ The `.gdb.zip` needs GDAL, which is not installed. The same data exists as **Geo
 - `Netzknoten`: 3,250 operating points with number and name. These could help to snap stations.
 - **5,868 route km**: 1435 mm 4,132; 1000 mm 1,651; 800 mm 57; mixed 24.
   This **includes tram networks** (VBZ, BVB, TPG, BLT …), so they must be filtered out if we use it.
+
+## Landscape layers (Milestone 1)
+
+Built by `pnpm --filter @ls/pipeline build:landscape` from the OSM extract (about 20 s):
+
+| File | Content | Raw | Brotli |
+|---|---|---|---|
+| rail-lines.json | 23,916 main rail ways (no yard/siding/spur/crossover, no industrial/military) merged into 14,032 chains, simplified to 3 m | 0.95 MB | 0.30 MB |
+| water.json | 269 lakes/reservoirs/rivers ≥ 0.15 km², simplified to 12 m, islands as holes | 0.39 MB | 0.14 MB |
+
+All 931 water multipolygons closed. Lake areas match the official ones (Léman 574 km², Bodensee 532 km²,
+Lac de Neuchâtel 213 km², Lago Maggiore 211 km²).
+
+Relief images (swisstopo WMTS, Web Mercator): `swissaltiregio-reliefschattierung_multidirektional` covers
+Switzerland plus surroundings (detail up to about z13); `swissalti3d-reliefschattierung` covers Switzerland
+only, with detail up to z17+.
+
+First load of the web app without terrain: JS 0.80 MB + rail 0.30 MB + water 0.14 MB + font 0.05 MB ≈ **1.3 MB Brotli**.
 
 ## Credits
 
