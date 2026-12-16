@@ -39,7 +39,8 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg); }
 /* Cesium's own credit display (logo + "Data attribution"), made quiet but kept visible, in the normal flow. */
 .hud-cesium * { position: static !important; }
 .hud-cesium .cesium-credit-expand-link { display: none; }
-.hud-cesium .cesium-credit-logoContainer img { height: 14px; opacity: 0.5; vertical-align: middle; }
+/* The Cesium logo is not a required credit (CesiumJS is Apache-2.0) and reads "ion", which we don't use. */
+.hud-cesium .cesium-credit-logoContainer { display: none !important; }
 .hud-cesium, .hud-cesium a { color: var(--text-dim) !important; }
 .cesium-credit-lightbox-overlay { font-family: inherit; }
 
